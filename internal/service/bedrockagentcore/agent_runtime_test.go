@@ -1229,6 +1229,22 @@ func TestAccBedrockAgentCoreAgentRuntime_authorizerConfigurationCustomClaimName(
 		CheckDestroy:             testAccCheckAgentRuntimeDestroy(ctx, t),
 		Steps: []resource.TestStep{
 			{
+				// The API pattern is [A-Za-z0-9_.-:]+, where .-: is a range: it allows / but not a literal hyphen.
+				// This step runs first because the post-test destroy uses the last step's config.
+				Config: testAccAgentRuntimeConfig_authorizerConfigurationCustomClaimString(
+					rName,
+					rBucketName,
+					"https://accounts.google.com/.well-known/openid-configuration",
+					"weather", "sports",
+					"client-999", "client-888",
+					"openid", names.AttrEmail,
+					"custom-roles",
+					awstypes.InboundTokenClaimValueTypeStringArray,
+					awstypes.ClaimMatchOperatorTypeContains,
+				),
+				ExpectError: regexache.MustCompile(`Invalid Attribute Value Match`),
+			},
+			{
 				// Namespaced claim names are commonly URLs, e.g. Auth0 custom claims.
 				Config: testAccAgentRuntimeConfig_authorizerConfigurationCustomClaimString(
 					rName,
@@ -1253,34 +1269,6 @@ func TestAccBedrockAgentCoreAgentRuntime_authorizerConfigurationCustomClaimName(
 					statecheck.ExpectKnownValue(resourceName, customClaimPath, knownvalue.SetExact([]knownvalue.Check{
 						knownvalue.ObjectPartial(map[string]knownvalue.Check{
 							"inbound_token_claim_name": knownvalue.StringExact("https://example.com/roles"),
-						}),
-					})),
-				},
-			},
-			{
-				Config: testAccAgentRuntimeConfig_authorizerConfigurationCustomClaimString(
-					rName,
-					rBucketName,
-					"https://accounts.google.com/.well-known/openid-configuration",
-					"weather", "sports",
-					"client-999", "client-888",
-					"openid", names.AttrEmail,
-					"custom-roles",
-					awstypes.InboundTokenClaimValueTypeStringArray,
-					awstypes.ClaimMatchOperatorTypeContains,
-				),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccCheckAgentRuntimeExists(ctx, t, resourceName, &agentRuntime),
-				),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
-					},
-				},
-				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue(resourceName, customClaimPath, knownvalue.SetExact([]knownvalue.Check{
-						knownvalue.ObjectPartial(map[string]knownvalue.Check{
-							"inbound_token_claim_name": knownvalue.StringExact("custom-roles"),
 						}),
 					})),
 				},
